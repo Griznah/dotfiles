@@ -24,7 +24,10 @@ jobs:
           command -v vim || { sudo apt-get update && sudo apt-get install -y vim; }
           cd /
           echo 4 | "$GITHUB_WORKSPACE/setup.sh"
-          echo 3 | "$GITHUB_WORKSPACE/setup.sh"
+          # Regression: with CDPATH set, a relative call used to create dangling links
+          cd "$GITHUB_WORKSPACE/.."
+          echo 3 | CDPATH="$PWD" bash "${GITHUB_WORKSPACE##*/}/setup.sh"
+          test -e ~/.zshrc && test -e ~/.vimrc && test -e ~/.gitconfig
 
       # Regression: a brew upgrade of zsh leaves a dead versioned path in FPATH
       - name: zsh starts cleanly with a stale FPATH

@@ -4,7 +4,7 @@
 # Author: Ole-Magnus Sæther aka Griznah - 2025-03-17
 
 # Define variables
-DOTFILES_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 1
+DOTFILES_DIR=$(CDPATH="" cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null && pwd) || exit 1
 BACKUP_DIR="$HOME/dotfiles_backup"
 GENERIC_CONFIG_FILES=("vimrc" "gitconfig") # Add your dotfiles here
 
@@ -33,9 +33,13 @@ link_config() {
 
 # Function to put an installed Homebrew on PATH
 load_homebrew() {
-  if [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
-    eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
-  fi
+  local brew_bin
+  for brew_bin in /opt/homebrew/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+    if [ -x "$brew_bin" ]; then
+      eval "$("$brew_bin" shellenv bash)"
+      return
+    fi
+  done
 }
 
 # Function to ensure Homebrew is installed
