@@ -9,6 +9,7 @@ set nocompatible              " be iMproved, required
 filetype off                  " required
 
 " set the runtime path to include Vundle and initialize
+if isdirectory(expand('~/.vim/bundle/Vundle.vim'))
 set rtp+=~/.vim/bundle/Vundle.vim
 call vundle#begin()
 " alternatively, pass a path where Vundle should install plugins
@@ -38,6 +39,7 @@ Plugin 'junegunn/seoul256.vim'
 
 " All of your Plugins must be added before the following line
 call vundle#end()            " required
+endif
 "filetype plugin indent on    " required
 " To ignore plugin indent changes, instead use:
 filetype plugin on
@@ -52,6 +54,6 @@ filetype plugin on
 " Put your non-Plugin stuff after this line
 
 set tabstop=8 softtabstop=0 expandtab shiftwidth=2 smarttab
-set number relativenumber mouse-=a
+set number relativenumber mouse=
 "colo desert
 

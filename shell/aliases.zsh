@@ -1,5 +1,5 @@
 # general aliases
-alias ls='eza'
+(( $+commands[eza] )) && alias ls='eza'
 alias v='ls -alh'
 alias ll='ls -lh'
 alias rwd='cd `/bin/pwd`'
@@ -12,7 +12,6 @@ alias rf='rm -rf'
 alias please='sudo'
 alias fn='fd'
 alias so='ssh bombom@odin'
-alias history='history 1'
 
 # DevOps related aliases
 alias tf='tofu'
@@ -24,5 +23,4 @@ alias h='helm'
 alias kga='kubectl get all'
 alias kgp='kubectl get pods'
 # tab completions
-complete -o default -F __start_kubectl k
-compdef kubecolor=kubectl
+(( $+commands[kubecolor] )) && compdef kubecolor=kubectl

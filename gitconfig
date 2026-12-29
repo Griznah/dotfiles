@@ -16,7 +16,7 @@
   fs = !git fetch && git status
   cm = commit -m
   cma = commit -am
-  prune = fetch --prune
+  fp = fetch --prune
   ma = switch main
   map = !git switch main && git pull
 
