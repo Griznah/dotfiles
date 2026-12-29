@@ -4,7 +4,7 @@
 # Author: Ole-Magnus Sæther aka Griznah - 2025-03-17
 
 # Define variables
-DOTFILES_DIR=$(pwd)
+DOTFILES_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 1
 BACKUP_DIR="$HOME/dotfiles_backup"
 GENERIC_CONFIG_FILES=("vimrc" "gitconfig") # Add your dotfiles here
 
@@ -15,18 +15,36 @@ backup_generic_dotfiles() {
   for file in "${GENERIC_CONFIG_FILES[@]}"; do
     if [ -f "$HOME/.${file}" ]; then
       echo "Backing up .${file} to $BACKUP_DIR"
-      cp "$HOME/.${file}" "$BACKUP_DIR/.${file}-$(date +%Y%m%d)"
+      cp "$HOME/.${file}" "$BACKUP_DIR/.${file}-$(date +%Y%m%d-%H%M%S)"
     fi
   done
   echo "Backup completed."
 }
 
+# Function to symlink a config file, moving any existing real file to the backup dir
+link_config() {
+  local src=$1 dst=$2
+  if [ -e "$dst" ] && [ ! -L "$dst" ]; then
+    mkdir -p "$BACKUP_DIR" || return 1
+    mv -v "$dst" "$BACKUP_DIR/$(basename "$dst")-$(date +%Y%m%d-%H%M%S)" || return 1
+  fi
+  ln -sfn "$src" "$dst"
+}
+
+# Function to put an installed Homebrew on PATH
+load_homebrew() {
+  if [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
+    eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
+  fi
+}
+
 # Function to ensure Homebrew is installed
 ensure_homebrew_installed() {
+  load_homebrew
   if ! command -v brew &>/dev/null; then
     echo "Homebrew not found. Installing Homebrew..."
     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-    eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+    load_homebrew
   else
     echo "Homebrew is already installed."
   fi
@@ -35,10 +53,10 @@ ensure_homebrew_installed() {
 # Function to install and setup zsh with personal configuration
 install_zsh() {
   echo "Installing zsh..."
+  load_homebrew
   # Check if zsh is installed
   if ! command -v zsh &>/dev/null; then
     echo "zsh not found. Installing zsh..."
-    eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
     if ! command -v brew &>/dev/null; then
       echo "Homebrew is not installed. Please install Homebrew via dependencies choice and rerun this choice after."
       exit 1
@@ -53,8 +71,13 @@ install_zsh() {
   else
     echo "Oh My Zsh is not installed."
     # Install oh-my-zsh
-    echo "You'll have to exit the Oh my Zsh after install for script to continue."
-    sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
+    sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended --keep-zshrc
+    if [ ! -f "$HOME/.oh-my-zsh/oh-my-zsh.sh" ]; then
+      echo "Oh My Zsh install failed."
+      exit 1
+    fi
+  fi
+  if [ ! -d "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/themes/powerlevel10k" ]; then
     # Install Powerlevel10k theme
     git clone --depth=1 https://github.com/romkatv/powerlevel10k.git "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"/themes/powerlevel10k
   fi
@@ -76,14 +99,14 @@ install_zsh() {
     fi
   done
   # link config files
-  ln -sf "$DOTFILES_DIR"/shell/zshrc "$HOME"/.zshrc
-  ln -sf "$DOTFILES_DIR"/shell/p10k.zsh "$HOME"/.p10k.zsh
-  ln -sf "$DOTFILES_DIR"/shell/aliases.zsh "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"/aliases.zsh
+  link_config "$DOTFILES_DIR"/shell/zshrc "$HOME"/.zshrc
+  link_config "$DOTFILES_DIR"/shell/p10k.zsh "$HOME"/.p10k.zsh
+  link_config "$DOTFILES_DIR"/shell/aliases.zsh "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"/aliases.zsh
   # change default shell to zsh, but first check if it's a valid choice
-  if ! grep -q "$(command -v zsh)" /etc/shells; then
+  if ! grep -qxF "$(command -v zsh)" /etc/shells; then
     command -v zsh | sudo tee -a /etc/shells
   fi
-  chsh -s "$(which zsh)"
+  chsh -s "$(command -v zsh)"
   echo "zsh installed and configured."
 }
 
@@ -93,7 +116,7 @@ deploy_generic_dotfiles() {
   for file in "${GENERIC_CONFIG_FILES[@]}"; do
     if [ -f "$DOTFILES_DIR/$file" ]; then
       echo "Linking $file"
-      ln -sf "$DOTFILES_DIR/$file" "$HOME/.${file}"
+      link_config "$DOTFILES_DIR/$file" "$HOME/.${file}"
     else
       echo "Warning: $file not found in $DOTFILES_DIR"
     fi
@@ -108,7 +131,7 @@ deploy_generic_dotfiles() {
     fi
     if [ -d "$DOTFILES_DIR/vim" ]; then
       echo "Copy contents of .vim directory"
-      cp -r "$DOTFILES_DIR"/vim/* "$HOME/.vim/"
+      cp -R "$DOTFILES_DIR"/vim/* "$HOME/.vim/"
     else
       echo "Warning: vim directory not found in $DOTFILES_DIR"
     fi
@@ -140,7 +163,7 @@ install_devops_tools() {
   echo "Installing Kubernetes tools..."
   ensure_homebrew_installed
   # List of Kubernetes tools to install
-  devops_tools=("argocd" "kubectl" "kubectx" "talosctl" "kustomize" "ansible" "opentofu" "k9s")
+  devops_tools=("argocd" "kubectl" "kubectx" "helm" "talosctl" "kustomize" "ansible" "opentofu" "k9s")
 
   for tool in "${devops_tools[@]}"; do
     if ! brew list "$tool" &>/dev/null; then
