@@ -23,4 +23,4 @@ alias h='helm'
 alias kga='kubectl get all'
 alias kgp='kubectl get pods'
 # tab completions
-compdef kubecolor=kubectl
+(( $+commands[kubecolor] )) && compdef kubecolor=kubectl

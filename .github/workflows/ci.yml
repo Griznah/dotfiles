@@ -1,0 +1,40 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lint
+        run: shellcheck setup.sh
+
+      - name: Run setup.sh (zsh, then vim and git config)
+        run: |
+          command -v vim || { sudo apt-get update && sudo apt-get install -y vim; }
+          cd /
+          echo 4 | "$GITHUB_WORKSPACE/setup.sh"
+          echo 3 | "$GITHUB_WORKSPACE/setup.sh"
+
+      # Regression: a brew upgrade of zsh leaves a dead versioned path in FPATH
+      - name: zsh starts cleanly with a stale FPATH
+        env:
+          FPATH: /home/linuxbrew/.linuxbrew/Cellar/zsh/0/share/zsh/functions
+          TERM: xterm-256color
+        run: |
+          out=$(script -qec "/home/linuxbrew/.linuxbrew/bin/zsh -lic 'whence -w compdef add-zsh-hook p10k'" /dev/null </dev/null) || true  # judged by the greps below
+          echo "$out"
+          grep -q 'compdef: function' <<<"$out"
+          grep -q 'add-zsh-hook: function' <<<"$out"
+          grep -q 'p10k: function' <<<"$out"
+          if grep -iE 'not found|no such file|unknown command|parse error' <<<"$out"; then exit 1; fi
